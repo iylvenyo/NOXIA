@@ -62,6 +62,16 @@
         }
   },
 
+  "BlueID":
+  {
+    "Response":"That's a cool color!",
+    "1":
+    {
+      "promptResponse":"Yeah I really like the sky",
+      "next":null
+    }
+  },
+
   "ByeID":
   {
     "Response": "Bye.",
@@ -97,12 +107,12 @@
     "Response":"What is your favorite color??",
     "1":{
           "promptResponse":"Blue",
-          "next":null
+          "next":["BlueID"]
         },
     "2":
     {
       "promptResponse": "Red",
-      "next": null
+      "next":["RedID"]
     },
     "3":
     {

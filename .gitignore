@@ -2,3 +2,9 @@ __pycache__/
 *.py[cod]
 .venv/
 .vccode/
+
+build/
+dist/
+.venv/
+__pycache__/
+*.pyc

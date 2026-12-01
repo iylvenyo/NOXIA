@@ -1,5 +1,6 @@
-## this file saves and loads companions progress using JSON
 import json
+import os
+import sys
 from pathlib import Path
 
 from backend.companion import Companion
@@ -7,11 +8,15 @@ from backend.companion import Companion
 
 class PersistenceService:
     def __init__(self):
-        project_folder = Path(__file__).resolve().parent.parent
-        self.save_file = project_folder / "data" / "save_data.json"
+        if sys.platform == "win32":
+            folder = Path(os.environ["LOCALAPPDATA"]) / "NOXIA"
+        else:
+            folder = Path(__file__).resolve().parent.parent / "data"
+
+        self.save_file = folder / "save_data.json"
 
     def save(self, companion):
-        self.save_file.parent.mkdir(exist_ok=True)
+        self.save_file.parent.mkdir(parents=True, exist_ok=True)
 
         with open(self.save_file, "w", encoding="utf-8") as file:
             json.dump(companion.to_dict(), file, indent=4)

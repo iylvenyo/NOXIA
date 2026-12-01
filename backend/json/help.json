@@ -28,7 +28,7 @@
     },
 
     "CommandsList":{
-        "Response":"[help] Provides information about the NOXIA Terminal\n[clear] Removes all history from the terminal\n[quit] Terminates the program\n[chat] Starts a chat with NOXIA\n[change] Changes NOXIA's background\n[reset] Resets the programs graphics and simulations\n[funny] Evaluates a joke if one is provided",
+        "Response":"[help] Provides information about the NOXIA Terminal\n[open rpg] Opens the RPG minigame\n[open click] Opens Apple Rush\n[open blaster] Opens Blaster\n[open music_player] Opens the music player\n[open noxia] Opens the graphics window\n[clear] Removes all history from the terminal\n[quit] Terminates the program\n[chat] Starts a chat with NOXIA\n[change] Changes NOXIA's background\n[reset] Resets the program's graphics and simulations\n[funny] Evaluates a joke if one is provided",
         "1":{
                 "promptResponse":"Back",
                 "next":["Start"]

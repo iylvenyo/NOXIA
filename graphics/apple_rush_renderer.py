@@ -1,8 +1,10 @@
 import ctypes
 import math
 
+
 import numpy as np
 from OpenGL import GL
+
 
 
 # This is too manually put each vertex into place and pass its color to the fragment shader.
@@ -14,11 +16,13 @@ uniform mat4 u_mvp;
 out vec3 v_color;
 
 
+
 void main() {
     gl_Position = u_mvp * vec4(position, 1.0);
     v_color = color;
 }
 """
+
 
 
 FRAGMENT_SHADER = """
@@ -27,10 +31,12 @@ in vec3 v_color;
 out vec4 frag_color;
 
 
+
 void main() {
     frag_color = vec4(v_color, 1.0);
 }
 """
+
 
 
 def perspective(fov, aspect, near, far):
@@ -44,10 +50,12 @@ def perspective(fov, aspect, near, far):
     ], dtype=np.float32)
 
 
+
 def look_at(eye, target, up):
     eye, target, up = [
         np.asarray(value, dtype=np.float32) for value in (eye, target, up)
     ]
+
 
     # This is for manually adjusting the camera's forward, sideways, and upward directions.
     forward = target - eye
@@ -55,6 +63,7 @@ def look_at(eye, target, up):
     side = np.cross(forward, up)
     side /= np.linalg.norm(side)
     true_up = np.cross(side, forward)
+
 
     matrix = np.identity(4, dtype=np.float32)
     matrix[0, :3] = side
@@ -66,6 +75,7 @@ def look_at(eye, target, up):
     return matrix
 
 
+
 class AppleRushRenderer:
     def __init__(self):
         self.width, self.height = 900, 650
@@ -75,6 +85,7 @@ class AppleRushRenderer:
         self.vbo = GL.glGenBuffers(1)
         self.vertices = self._make_apple_mesh()
 
+
         # Upload the apple mesh once; every apple will reuse it.
         GL.glBindVertexArray(self.vao)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self.vbo)
@@ -82,6 +93,7 @@ class AppleRushRenderer:
             GL.GL_ARRAY_BUFFER, self.vertices.nbytes,
             self.vertices, GL.GL_STATIC_DRAW,
         )
+
 
         # Each vertex has 3 position floats followed by 3 color floats.
         # That's 24 bytes per vertex, with the color starting at byte 12.
@@ -93,13 +105,21 @@ class AppleRushRenderer:
             GL.glEnableVertexAttribArray(location)
         GL.glBindVertexArray(0)
 
+
     @staticmethod
     def _compile_shader(shader_type, source):
         shader = GL.glCreateShader(shader_type)
         GL.glShaderSource(shader, source)
         GL.glCompileShader(shader)
 
-        # Removed debug log, no need
+
+        # Stop with the driver's message if the shader doesn't compile.
+        if not GL.glGetShaderiv(shader, GL.GL_COMPILE_STATUS):
+            message = GL.glGetShaderInfoLog(shader).decode("utf-8", "replace")
+            GL.glDeleteShader(shader)
+            raise RuntimeError(f"Shader compile failed:\n{message}")
+        return shader
+
 
     def _make_program(self):
         vertex = self._compile_shader(GL.GL_VERTEX_SHADER, VERTEX_SHADER)
@@ -108,6 +128,7 @@ class AppleRushRenderer:
         GL.glAttachShader(program, vertex)
         GL.glAttachShader(program, fragment)
         GL.glLinkProgram(program)
+
 
         # The linked program keeps what it needs from these shaders.
         GL.glDeleteShader(vertex)
@@ -118,14 +139,16 @@ class AppleRushRenderer:
             raise RuntimeError(f"Shader link failed:\n{message}")
         return program
 
+
     def resize(self, width, height):
-        # Avoids  a zero height when calculating the camera's aspect ratio.
+        # Avoids a zero height when calculating the camera's aspect ratio.
         self.width, self.height = max(1, width), max(1, height)
         GL.glViewport(0, 0, self.width, self.height)
 
+
     @staticmethod
     def _make_apple_mesh():
-        # Here are the acutal apple settings
+        # Here are the actual apple settings
         # Each pair gives the height and radius of one ring of the apple.
         rings = [
             (-0.76, 0.06), (-0.66, 0.30), (-0.43, 0.52), (-0.12, 0.66),
@@ -138,9 +161,11 @@ class AppleRushRenderer:
         sides = 8
         vertices = []
 
+
         def point(ring, side):
             z, radius = rings[ring]
             angle = 2.0 * math.pi * side / sides
+
 
             # A little variation keeps the shape from being perfectly round.
             lobe = 1.0 + 0.12 * math.cos(5.0 * angle)
@@ -150,8 +175,10 @@ class AppleRushRenderer:
                 z,
             )
 
+
         def triangle(a, b, c, color):
             vertices.extend((*a, *color, *b, *color, *c, *color))
+
 
         # Close off the bottom with triangles meeting at the center.
         # Idk if there's a better way to do this
@@ -160,6 +187,7 @@ class AppleRushRenderer:
                 (0.0, 0.0, -0.76), point(0, (side + 1) % sides),
                 point(0, side), palette[side % len(palette)],
             )
+
 
         # Join neighboring rings, splitting each panel into two triangles.
         for ring in range(len(rings) - 1):
@@ -171,6 +199,7 @@ class AppleRushRenderer:
                 triangle(a, b, c, color)
                 triangle(a, c, d, color)
 
+
         # Close the top around the base of the stem.
         last = len(rings) - 1
         for side in range(sides):
@@ -179,6 +208,7 @@ class AppleRushRenderer:
                 point(last, (side + 1) % sides),
                 palette[(side + 2) % len(palette)],
             )
+
 
         # A few extra triangles make the brown stem and green leaf.
         # Adjust it to make it thicker?
@@ -195,7 +225,9 @@ class AppleRushRenderer:
         for detail in details:
             triangle(*detail)
 
+
         return np.asarray(vertices, dtype=np.float32)
+
 
     @staticmethod
     def _model_matrix(apple, elapsed):
@@ -209,6 +241,7 @@ class AppleRushRenderer:
             [0, 0, 0, 1],
         ], dtype=np.float32)
 
+
         # Taking the absolute value makes the bounce stay above its baseline.
         bounce = apple["bounce"] * abs(
             math.sin(elapsed * apple["bounce_speed"] + apple["phase"])
@@ -220,8 +253,10 @@ class AppleRushRenderer:
         ]
         scaling = np.diag([scale, scale, scale, 1.0]).astype(np.float32)
 
+
         # Scale first, then rotate, then move the apple into position.
         return translation @ rotation @ scaling
+
 
     def _camera_matrices(self):
         projection = perspective(
@@ -230,40 +265,50 @@ class AppleRushRenderer:
         view = look_at((0.0, 2.0, 4.5), (0.0, 0.1, 0.0), (0.0, 1.0, 0.0))
         return projection, view
 
+
     def project(self, apple, elapsed=0.0):
         projection, view = self._camera_matrices()
         model = self._model_matrix(apple, elapsed)
+
 
         # Find where the apple's center lands on the screen.
         clip = projection @ view @ model @ np.array([0, 0, 0, 1], dtype=np.float32)
         ndc = clip[:3] / clip[3]
         x = (ndc[0] + 1.0) * 0.5 * self.width
 
+
         # Flip Y so screen coordinates start at the top-left.
         y = (1.0 - ndc[1]) * 0.5 * self.height
+
 
         # This is an estimated screen radius, not the mesh's exact outline.
         radius = self.height * 0.105 * apple["scale"]
         return x, y, radius
 
+
     def render(self, apples, elapsed):
         GL.glEnable(GL.GL_DEPTH_TEST)
         GL.glClearColor(0.008, 0.008, 0.014, 1.0)
+
 
         GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT)
         projection, view = self._camera_matrices()
         GL.glUseProgram(self.program)
         GL.glBindVertexArray(self.vao)
 
+
         for apple in apples:
             model = self._model_matrix(apple, elapsed)
             mvp = projection @ view @ model
             GL.glUniformMatrix4fv(self.mvp_location, 1, GL.GL_TRUE, mvp)
 
+
             GL.glDrawArrays(GL.GL_TRIANGLES, 0, len(self.vertices) // 6)
+
 
         GL.glBindVertexArray(0)
         GL.glUseProgram(0)
+
 
     def dispose(self):
         # Release the GPU resources when the renderer is no longer needed.

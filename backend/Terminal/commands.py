@@ -202,17 +202,32 @@ class Open(Command):
         super().__init__(window)
 
     def execute(self):
-        match self.argument:
-            case "music_player":
-                from backend.Terminal.terminal_tools import Terminal
-                if Terminal.app is not None:
-                    Terminal.app.present_music_player_window()
-                return
-            case "noxia":
-                from backend.Terminal.terminal_tools import Terminal
-                if Terminal.app is not None:
-                    Terminal.app.present_graphics_window()
-                return
+        from backend.Terminal.terminal_tools import Terminal
+
+        app = Terminal.app
+        if app is None:
+            return
+
+        if self.argument == "music_player":
+            app.present_music_player_window()
+        elif self.argument == "noxia":
+            app.present_graphics_window()
+        elif self.argument in (
+            "rpg",
+            "click",
+            "apple-rush",
+            "apple_rush",
+            "blaster",
+        ):
+            opened = app.present_minigame(self.argument)
+            if not opened:
+                Terminal.add_to_terminal_history(
+                    f"Could not open minigame: {self.argument}"
+                )
+        else:
+            Terminal.add_to_terminal_history(
+                "Usage: open <rpg|click|blaster|music_player|noxia>"
+            )
 
 # Helper function
 class MultiResponseHandler():

@@ -1,259 +1,338 @@
-import CharacterClasses
-import gi
 import random
 
+import gi
+
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
+
+from ui.Minigames import CharacterClasses
+from graphics import noxia_rpg_art as art
+
+
+def install_art_css():
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+
+    css = Gtk.CssProvider()
+    css.load_from_data(
+        b"""
+        .ascii-art {
+            font-family: monospace;
+            white-space: pre;
+        }
+        """
+    )
+    Gtk.StyleContext.add_provider_for_display(
+        display,
+        css,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    )
 
 
 class NoxiaRPG(Gtk.ApplicationWindow):
-    def __init__(self, **kargs):
-        super().__init__(**kargs, title="Noxia RPG")
-        
-        self.classes = {
-            "Warrior":CharacterClasses.Warrior,
-            "Tank":CharacterClasses.Tank,
-            "Mage":CharacterClasses.Mage,
-            "Rogue":CharacterClasses.Rogue,
-        }
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs, title="Noxia RPG")
+        install_art_css()
 
+        self.classes = {
+            "Warrior": CharacterClasses.Warrior,
+            "Tank": CharacterClasses.Tank,
+            "Mage": CharacterClasses.Mage,
+            "Rogue": CharacterClasses.Rogue,
+        }
         self.enemies_defeated = 0
+
+    def art_label(self, text):
+        label = Gtk.Label(label=text)
+        label.add_css_class("ascii-art")
+        label.set_justify(Gtk.Justification.CENTER)
+        label.set_xalign(0.5)
+        label.set_wrap(False)
+        return label
 
     def start_game(self):
         self.start_prompt()
-    
-    #Start screen
+
     def start_prompt(self):
-        start_screen = Gtk.Box(
+        screen = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=50
+            spacing=30,
         )
-        
-        title = Gtk.Label(label="NOXIA RPG")
-        start_button = Gtk.Button(label="Start")
+        screen.set_halign(Gtk.Align.CENTER)
+        screen.set_valign(Gtk.Align.CENTER)
 
+        screen.append(self.art_label(art.TITLE))
+        screen.append(Gtk.Label(label="A small turn-based adventure"))
 
-        start_screen.append(title)
-        start_screen.append(start_button)
+        button = Gtk.Button(label="Start")
+        button.connect("clicked", lambda _button: self.class_prompt())
+        screen.append(button)
 
-        start_button.connect("clicked", self.start_clicked)
-        self.set_child(start_screen)
+        self.set_child(screen)
 
-
-    def start_clicked(self, button):
-        self.class_prompt()
-
-
-    #Class selection screen
     def class_prompt(self):
-        class_screen = Gtk.Box(
+        screen = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=50
+            spacing=18,
         )
+        screen.set_halign(Gtk.Align.CENTER)
+        screen.set_valign(Gtk.Align.CENTER)
 
-        title = Gtk.Label(label="Choose Your Class")
+        screen.append(self.art_label(art.TITLE))
+        screen.append(Gtk.Label(label="Choose Your Class"))
+
         for class_name in self.classes:
             button = Gtk.Button(label=class_name)
             button.connect("clicked", self.select_class, class_name)
-            class_screen.append(button)
-        
+            screen.append(button)
 
-        class_screen.append(title)
-        self.set_child(class_screen)
+        self.set_child(screen)
 
-
-    #Set class for player 
-    def select_class(self, button, character):
-        self.player_character = self.classes[character]()
+    def select_class(self, _button, class_name):
+        self.player_character = self.classes[class_name]()
+        self.player_max_health = self.player_character.max_health
         self.main_screen()
 
+    def generate_enemy(self):
+        class_name = random.choice(list(self.classes))
+        self.enemy_character = self.classes[class_name]()
+        self.enemy_max_health = self.enemy_character.max_health
 
-    #Main game screen
     def main_screen(self):
-
-        #Create enemy
         self.generate_enemy()
 
-        main_screen = Gtk.Box(
+        screen = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=100
+            spacing=18,
         )
+        screen.set_margin_top(18)
+        screen.set_margin_bottom(18)
+        screen.set_margin_start(18)
+        screen.set_margin_end(18)
 
-        title = Gtk.Label(label="NOXIA RPG")
-        main_screen.append(title)
+        screen.append(self.art_label(art.TITLE))
 
-        #Health and text display
-        top_gui = Gtk.CenterBox()
-
-        #Class moveset display
-        bottom_gui = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=10
-        )
-        self.player_health_label = Gtk.Label(label=f"Player Health: {self.player_character.health}")
-        self.enemy_health_label = Gtk.Label(label=f"Enemy Health: {self.enemy_character.health}")
-
-
-        #Battle text display
-        self.text_output_box = Gtk.TextView()
-        self.text_output_box.set_cursor_visible(False)
-        self.text_output_box.set_hexpand(True)
-        self.text_output_box.set_vexpand(True)
-        self.text_scroll = Gtk.ScrolledWindow()
-        self.text_scroll.set_child(self.text_output_box)
-
-        top_gui.set_start_widget(self.player_health_label)
-        top_gui.set_end_widget(self.enemy_health_label)
-        top_gui.set_center_widget(self.text_scroll)
-
-
-        #Class moveset buttons
-        bottom_gui.append(self.generate_class_buttons())
-
-        top_gui.set_vexpand(True)
-        bottom_gui.set_vexpand(True)
-
-        
-        main_screen.append(top_gui)
-        main_screen.append(bottom_gui)
-        self.set_child(main_screen)
-
-
-    #Create class moveset buttons
-    def generate_class_buttons(self):
-        bottom_gui = Gtk.Box(
+        battle_row = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
-            spacing=200
+            spacing=30,
+            homogeneous=True,
         )
+        battle_row.set_vexpand(True)
 
+        player_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+        )
+        player_box.set_valign(Gtk.Align.CENTER)
+        player_box.append(
+            Gtk.Label(
+                label=f"Player — {self.player_character.class_name}"
+            )
+        )
+        player_box.append(
+            self.art_label(
+                art.get_class_art(self.player_character.class_name)
+            )
+        )
+        self.player_health_label = self.art_label("")
+        player_box.append(self.player_health_label)
+
+        enemy_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+        )
+        enemy_box.set_valign(Gtk.Align.CENTER)
+        enemy_box.append(
+            Gtk.Label(
+                label=f"Enemy — {self.enemy_character.class_name}"
+            )
+        )
+        enemy_box.append(
+            self.art_label(
+                art.get_class_art(self.enemy_character.class_name)
+            )
+        )
+        self.enemy_health_label = self.art_label("")
+        enemy_box.append(self.enemy_health_label)
+
+        battle_row.append(player_box)
+
+        self.text_output_box = Gtk.TextView()
+        self.text_output_box.set_editable(False)
+        self.text_output_box.set_cursor_visible(False)
+        self.text_output_box.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.text_output_box.set_vexpand(True)
+
+        self.text_scroll = Gtk.ScrolledWindow()
+        self.text_scroll.set_min_content_width(280)
+        self.text_scroll.set_min_content_height(180)
+        self.text_scroll.set_vexpand(True)
+        self.text_scroll.set_child(self.text_output_box)
+        battle_row.append(self.text_scroll)
+
+        battle_row.append(enemy_box)
+        screen.append(battle_row)
+
+        self.update_labels()
+
+        moves = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=10,
+            homogeneous=True,
+        )
         for move_name in self.player_character.moveset:
             button = Gtk.Button(label=move_name)
             button.connect("clicked", self.take_turn, move_name)
-            bottom_gui.append(button)
+            moves.append(button)
 
-        return bottom_gui
+        screen.append(moves)
+        self.set_child(screen)
 
-    
-    #Create a random enemy 
-    def generate_enemy(self):
-        class_list = list(self.classes.keys())
-        random_class = class_list[random.randint(0, len(class_list) - 1)]
-        self.enemy_character = self.classes[random_class]()
+    def output_text(self, message):
+        buffer = self.text_output_box.get_buffer()
+        buffer.insert(buffer.get_end_iter(), message + "\n")
+        buffer.place_cursor(buffer.get_end_iter())
 
+        self.text_output_box.scroll_to_iter(
+            buffer.get_end_iter(),
+            0.0,
+            False,
+            0.0,
+            1.0,
+        )
 
-    #Output text to screen
-    def output_text(self, string):
-        text_buffer = self.text_output_box.get_buffer()
-        end = text_buffer.get_end_iter()
-        text_buffer.insert(end, string + "\n")
-        end = text_buffer.get_end_iter()
-        self.text_output_box.scroll_to_iter(end, 0.0, False, 0.0, 1.0)
-
-
-    #Player turn
-    def take_turn(self, button, move_name):
+    def take_turn(self, _button, move_name):
+        player = self.player_character
+        enemy = self.enemy_character
 
         if move_name == "Block":
-            self.output_text(f"Player {self.player_character.block()}")
-
-        elif move_name == "Heal":
-            self.output_text(f"Player has used heal")
-            self.output_text(f"Player {self.player_character.heal(self.player_character.moveset[move_name])}")
+            self.output_text(f"Player {player.block()}")
 
         elif move_name == "Dodge":
-            self.output_text(f"Player {self.player_character.dodge()}")
+            if hasattr(player, "dodge"):
+                self.output_text(f"Player {player.dodge()}")
+            else:
+                self.output_text("This class cannot dodge.")
+
+        elif move_name == "Heal":
+            self.output_text("Player uses Heal.")
+            self.output_text(player.heal(player.moveset[move_name]))
 
         else:
-            self.output_text(f"Player {self.player_character.class_name} uses {move_name}")
-            self.output_text(f"Enemy {self.player_character.deal_damage(self.player_character.moveset[move_name], self.enemy_character)}")
-
-        self.update_labels()
-
-        #Check if enemy has been defeated on player turn
-        if self.enemy_character.health <= 0:
-            self.end_screen()
-
-        else:
-            self.enemy_turn()
-
-
-    #Enemy turn
-    def enemy_turn(self):
-        moveset_list = list(self.enemy_character.moveset.keys())
-        random_move = moveset_list[random.randint(0, len(moveset_list) - 1)]
-        if random_move == "Block":
-            self.output_text(f"Enemy {self.enemy_character.block()}")
-        
-        elif random_move == "Heal":
-            self.output_text(f"Enemy has used heal")
-            self.output_text(f"Enemy {self.enemy_character.heal(self.enemy_character.moveset[random_move])}")
-
-        elif random_move == "Dodge":
-            self.output_text(f"Enemy {self.player_character.dodge()}")
-        
-        else:
-            self.output_text(f"Enemy {self.enemy_character.class_name} uses {random_move}")
-            self.output_text(f"Player {self.enemy_character.deal_damage(self.enemy_character.moveset[random_move], self.player_character)}")
-        
-        self.update_labels()
-
-        #Check if player has been defeated on enemy turn
-        if self.player_character.health <= 0:
-            self.end_screen()
-
-
-    #Update health labels
-    def update_labels(self):
-        self.player_health_label.set_text(f"Health: {self.player_character.health}")
-        self.enemy_health_label.set_text(f"Enemy Health: {self.enemy_character.health}")
-
-
-    #Victory/defeat screen
-    def end_screen(self):
-            end_screen = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL,
-                spacing=50
+            self.output_text(f"Player {player.class_name} uses {move_name}.")
+            self.output_text(
+                player.deal_damage(player.moveset[move_name], enemy)
             )
-    
-            title = Gtk.Label(label="Journey Results")
-            main_menu_button = Gtk.Button(label="Go to main menu")
-            main_menu_button.connect("clicked", self.main_menu_button)
-            end_screen.append(title)
 
+        self.update_labels()
 
-            if self.enemy_character.health <= 0:
-                self.enemies_defeated += 1
-                result_display = Gtk.Label(label="Victory!")
-                continue_button = Gtk.Button(label="Continue")
-                continue_button.connect("clicked", self.continue_button)
-                end_screen.append(continue_button)
+        if enemy.health <= 0:
+            self.end_screen(victory=True)
+            return
 
-            if self.player_character.health <= 0:
-                result_display = Gtk.Label(label="Defeat")
-            
-            end_screen.append(result_display)
-            enemies_defeated_label = Gtk.Label(label=f"Enemies defeated: {self.enemies_defeated}")
-            end_screen.append(enemies_defeated_label)
-            end_screen.append(main_menu_button)
+        self.enemy_turn()
 
-            self.set_child(end_screen)
+    def enemy_turn(self):
+        enemy = self.enemy_character
+        player = self.player_character
+        move_name = random.choice(list(enemy.moveset))
 
+        if move_name == "Block":
+            self.output_text(f"Enemy {enemy.block()}")
 
-    def continue_button(self, button):
-        self.main_screen()
+        elif move_name == "Dodge":
+            if hasattr(enemy, "dodge"):
+                self.output_text(f"Enemy {enemy.dodge()}")
+            else:
+                self.output_text("Enemy cannot dodge.")
 
+        elif move_name == "Heal":
+            self.output_text("Enemy uses Heal.")
+            self.output_text(enemy.heal(enemy.moveset[move_name]))
 
-    def main_menu_button(self, button):
+        else:
+            self.output_text(f"Enemy {enemy.class_name} uses {move_name}.")
+            self.output_text(
+                enemy.deal_damage(enemy.moveset[move_name], player)
+            )
+
+        self.update_labels()
+
+        if player.health <= 0:
+            self.end_screen(victory=False)
+
+    def update_labels(self):
+        self.player_health_label.set_text(
+            art.health_bar(
+                "Player HP",
+                self.player_character.health,
+                self.player_max_health,
+            )
+        )
+        self.enemy_health_label.set_text(
+            art.health_bar(
+                "Enemy HP",
+                self.enemy_character.health,
+                self.enemy_max_health,
+            )
+        )
+
+    def end_screen(self, victory):
+        screen = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=24,
+        )
+        screen.set_halign(Gtk.Align.CENTER)
+        screen.set_valign(Gtk.Align.CENTER)
+
+        screen.append(self.art_label(art.TITLE))
+        screen.append(Gtk.Label(label="Journey Results"))
+
+        if victory:
+            self.enemies_defeated += 1
+            screen.append(self.art_label(art.VICTORY))
+            screen.append(
+                Gtk.Label(
+                    label=f"Enemies defeated: {self.enemies_defeated}"
+                )
+            )
+
+            continue_button = Gtk.Button(label="Continue")
+            continue_button.connect(
+                "clicked",
+                lambda _button: self.main_screen(),
+            )
+            screen.append(continue_button)
+        else:
+            screen.append(self.art_label(art.DEFEAT))
+            screen.append(
+                Gtk.Label(
+                    label=f"Enemies defeated: {self.enemies_defeated}"
+                )
+            )
+
+        menu_button = Gtk.Button(label="Go to main menu")
+        menu_button.connect("clicked", self.main_menu_button)
+        screen.append(menu_button)
+
+        self.set_child(screen)
+
+    def main_menu_button(self, _button):
         self.enemies_defeated = 0
         self.start_game()
 
 
 def on_activate(app):
-    window = NoxiaRPG(application = app)
-    window.set_default_size(1000, 1000)
+    window = NoxiaRPG(application=app)
+    window.set_default_size(1000, 700)
     window.start_game()
     window.present()
 
-app = Gtk.Application(application_id="com.example.App")
-app.connect("activate", on_activate)
-app.run(None)
+
+if __name__ == "__main__":
+    app = Gtk.Application(
+        application_id="com.example.NoxiaRPG"
+    )
+    app.connect("activate", on_activate)
+    app.run(None)

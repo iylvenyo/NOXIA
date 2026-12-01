@@ -1,11 +1,13 @@
-import gi
+import math
 import random
 import time
-import math
+
+import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
+from OpenGL import GL
 from graphics.apple_rush_renderer import AppleRushRenderer
 
 
@@ -14,20 +16,21 @@ APPLE_COUNT = 7
 
 
 class ClickingMinigame(Gtk.ApplicationWindow):
-    def __init__(self, **kargs):
-        super().__init__(**kargs, title="Apple Rush")
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs, title="Apple Rush")
         self.set_default_size(900, 650)
 
         self.score = 0
-        self.max_button_amount = APPLE_COUNT
         self.started_at = None
         self.finished = False
         self.apples = []
         self.renderer = None
+        self.timer_id = None
 
         self.area = Gtk.GLArea()
         self.area.set_required_version(3, 3)
         self.area.set_has_depth_buffer(True)
+        self.area.set_auto_render(False)
         self.area.set_hexpand(True)
         self.area.set_vexpand(True)
         self.area.connect("realize", self.on_realize)
@@ -66,7 +69,7 @@ class ClickingMinigame(Gtk.ApplicationWindow):
         self.timer_id = GLib.timeout_add(33, self.tick)
         self.connect("close-request", self.on_close_request)
 
-    def on_close_request(self, window):
+    def on_close_request(self, _window):
         if self.timer_id is not None:
             GLib.source_remove(self.timer_id)
             self.timer_id = None
@@ -81,59 +84,54 @@ class ClickingMinigame(Gtk.ApplicationWindow):
         self.score_label.set_text("APPLES  0")
         self.timer_label.set_text(f"TIME  {ROUND_SECONDS}")
 
-        for index in range(self.max_button_amount):
-            button = self.generate_button()
-
-            # Spread the initial targets evenly from -3.0 to 3.0.
-            if self.max_button_amount > 1:
-                button["x"] = (
-                    -3.0
-                    + 6.0 * index / (self.max_button_amount - 1)
-                )
-            else:
-                button["x"] = 0.0
-
-            self.apples.append(button)
+        for index in range(APPLE_COUNT):
+            apple = self.generate_apple()
+            apple["x"] = -1.5 + 3.0 * index / max(APPLE_COUNT - 1, 1)
+            self.apples.append(apple)
 
         self.area.queue_render()
 
-    def randomize_buttons(self, button):
-        button.update({
-            "x": random.uniform(-2.65, 2.65),
+    def generate_apple(self):
+        return {
+            "x": random.uniform(-1.5, 1.5),
             "floor_y": -2.0,
             "phase": random.uniform(0, math.tau),
             "speed": random.uniform(-0.45, 0.45),
-            "bounce": random.uniform(1.2, 2.75),
+            "bounce": random.uniform(1.2, 2.0),
             "bounce_speed": random.uniform(1.5, 1.8),
             "scale": random.uniform(0.72, 0.88),
-        })
+        }
 
-    def generate_button(self):
-        # I made the targets the renderer data instead of the old Gtk.Button widgets.
-        button = {}
-        self.randomize_buttons(button)
-        return button
-
-    def on_button_clicked(self, button):
-        self.randomize_buttons(button)
-        self.score += 1
-        self.score_label.set_text(f"APPLES  {self.score}")
-
-    # Some new extra methods here for the grpahics
+    def randomize_apple(self, apple):
+        apple.update(self.generate_apple())
 
     def on_realize(self, area):
         area.make_current()
         error = area.get_error()
-
         if error is not None:
             print(f"Could not create OpenGL context: {error}")
             return
 
-        self.renderer = AppleRushRenderer()
-        self.renderer.resize(
-            area.get_allocated_width(),
-            area.get_allocated_height(),
-        )
+        try:
+            self.renderer = AppleRushRenderer()
+            self.resize_renderer(area)
+        except Exception as error:
+            print(f"Could not initialize Apple Rush renderer: {error}")
+            self.renderer = None
+
+    def resize_renderer(self, area):
+        if self.renderer is None:
+            return
+
+        scale = area.get_scale_factor()
+        width = area.get_width() * scale
+        height = area.get_height() * scale
+        self.renderer.resize(width, height)
+
+    def on_resize(self, area, _width, _height):
+        area.make_current()
+        if area.get_error() is None:
+            self.resize_renderer(area)
 
     def on_unrealize(self, area):
         area.make_current()
@@ -141,47 +139,39 @@ class ClickingMinigame(Gtk.ApplicationWindow):
             self.renderer.dispose()
         self.renderer = None
 
-    def on_resize(self, area, width, height):
-        area.make_current()
-        if self.renderer is not None and area.get_error() is None:
-            self.renderer.resize(width, height)
+    def on_render(self, area, _context):
+        if self.renderer is None:
+            return True
 
-    def on_render(self, area, context):
+        self.resize_renderer(area)
         elapsed = (
             time.perf_counter() - self.started_at
             if self.started_at is not None
             else 0.0
         )
-
-        if self.renderer is not None:
-            self.renderer.resize(area.get_width(), area.get_height())
-            from OpenGL import GL
-            scale = area.get_scale_factor()
-            GL.glViewport(0, 0, area.get_width() * scale,
-                          area.get_height() * scale)
-            self.renderer.render(self.apples, elapsed)
-
+        self.renderer.render(self.apples, elapsed)
         return True
 
-    def on_click(self, gesture, press_count, x, y):
-        if self.finished:
+    def on_click(self, _gesture, _press_count, x, y):
+        if self.finished or self.renderer is None:
             return
 
         if self.started_at is None:
             self.started_at = time.perf_counter()
 
-        if self.renderer is None:
-            return
-
         elapsed = time.perf_counter() - self.started_at
+        scale = self.area.get_scale_factor()
+        click_x = x * scale
+        click_y = y * scale
 
-        for button in self.apples:
+        for apple in self.apples:
             apple_x, apple_y, radius = self.renderer.project(
-                button, elapsed
+                apple, elapsed
             )
-
-            if (x - apple_x) ** 2 + (y - apple_y) ** 2 <= radius ** 2:
-                self.on_button_clicked(button)
+            if (click_x - apple_x) ** 2 + (click_y - apple_y) ** 2 <= radius ** 2:
+                self.randomize_apple(apple)
+                self.score += 1
+                self.score_label.set_text(f"APPLES  {self.score}")
                 break
 
         self.area.queue_render()
@@ -197,7 +187,7 @@ class ClickingMinigame(Gtk.ApplicationWindow):
                 self.apples.clear()
 
         self.area.queue_render()
-        return True
+        return GLib.SOURCE_CONTINUE
 
 
 def on_activate(app):

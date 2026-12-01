@@ -11,12 +11,27 @@
         },
     "3":{
           "promptResponse":"Meh",
-          "next":["NextChatID"]
+          "next":["MehID"]
         },
     "4":{
           "promptResponse":"Amazing",
           "next":["GoodID"]
         }
+  },
+
+  "MehID":
+  {
+    "Response": "Im sorry to hear that. I'm building something. Can you guess what it is?",
+    "1":{
+      "promptResponse": "Sure",
+      "next": ["GuessID"]
+    },
+    "2":
+    {
+      "promptResponse": "No. I don't want to.",
+      "next": ["OkID"]
+    }
+
   },
 
   "GoodID":{
@@ -135,6 +150,16 @@
     {
       "promptResponse": "Turning base metals into gold",
       "next": ["Bye ID"]
+    }
+  },
+
+  "OkID":
+  {
+    "Response": "Ok, well I have to get back to work. Hope your day gets better!",
+    "1":
+    {
+      "promptResponse": "Thanks",
+      "next": null
     }
   },
 
